@@ -3,6 +3,8 @@ import { MODULES } from "./data/modules";
 import { VERBS } from "./data/verbs";
 import { ANIMALS } from "./data/animals";
 import { FAMILY } from "./data/family";
+import { FOOD } from "./data/food";
+import { PROFESSIONS } from "./data/professions";
 import VerbCard from "./components/VerbCard";
 import VocabCard from "./components/VocabCard";
 import InstallPrompt from "./components/InstallPrompt";
@@ -13,8 +15,6 @@ import "./App.css";
 const LEGACY_VERBS_STORAGE_KEY = "aprende_ingles_approved_verbs";
 const VERBS_BY_MODE_STORAGE_KEY = "aprende_ingles_approved_verbs_by_mode";
 const VERB_MODE_STORAGE_KEY = "aprende_ingles_verb_mode";
-const ANIMALS_STORAGE_KEY = "aprende_ingles_approved_animals";
-const FAMILY_STORAGE_KEY = "aprende_ingles_approved_family";
 
 const VERB_MODES = [
   { id: "infinitive", label: "Infinitivo", shortLabel: "Infinitivo" },
@@ -29,6 +29,43 @@ const DEFAULT_VERBS_PROGRESS = {
   participle: [],
   all: [],
 };
+
+const VOCAB_CONFIGS = {
+  animals: {
+    title: "Animales",
+    items: ANIMALS,
+    storageKey: "aprende_ingles_approved_animals",
+    inputLabel: "Animal en inglés",
+    placeholder: "Escribe el nombre del animal...",
+    ariaLabel: "Selector rápido de animales",
+  },
+  family: {
+    title: "Familia",
+    items: FAMILY,
+    storageKey: "aprende_ingles_approved_family",
+    inputLabel: "Miembro en inglés",
+    placeholder: "Escribe el miembro de la familia...",
+    ariaLabel: "Selector rápido de familia",
+  },
+  food: {
+    title: "Comidas",
+    items: FOOD,
+    storageKey: "aprende_ingles_approved_food",
+    inputLabel: "Comida en inglés",
+    placeholder: "Escribe la comida o bebida...",
+    ariaLabel: "Selector rápido de comidas",
+  },
+  professions: {
+    title: "Profesiones",
+    items: PROFESSIONS,
+    storageKey: "aprende_ingles_approved_professions",
+    inputLabel: "Profesión en inglés",
+    placeholder: "Escribe la profesión u oficio...",
+    ariaLabel: "Selector rápido de profesiones",
+  },
+};
+
+const VOCAB_KEYS = Object.keys(VOCAB_CONFIGS);
 
 export default function App() {
   const [activeView, setActiveView] = useState("menu");
@@ -59,21 +96,21 @@ export default function App() {
     };
   });
 
-  // Estado módulo Animales
-  const [animalIndex, setAnimalIndex] = useState(0);
-  const [animalResetKey, setAnimalResetKey] = useState(0);
-  const [approvedAnimalIds, setApprovedAnimalIds] = useState(() => {
-    const saved = localStorage.getItem(ANIMALS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  // Estado módulo Familia
-  const [familyIndex, setFamilyIndex] = useState(0);
-  const [familyResetKey, setFamilyResetKey] = useState(0);
-  const [approvedFamilyIds, setApprovedFamilyIds] = useState(() => {
-    const saved = localStorage.getItem(FAMILY_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
+  // Estado módulos de Vocabulario (Animales, Familia, Comidas y Profesiones)
+  const [vocabIndexByModule, setVocabIndexByModule] = useState(() =>
+    Object.fromEntries(VOCAB_KEYS.map((key) => [key, 0]))
+  );
+  const [vocabResetByModule, setVocabResetByModule] = useState(() =>
+    Object.fromEntries(VOCAB_KEYS.map((key) => [key, 0]))
+  );
+  const [approvedByVocab, setApprovedByVocab] = useState(() =>
+    Object.fromEntries(
+      VOCAB_KEYS.map((key) => {
+        const saved = localStorage.getItem(VOCAB_CONFIGS[key].storageKey);
+        return [key, saved ? JSON.parse(saved) : []];
+      })
+    )
+  );
 
   // Permite desplazar suavemente al campo activo sobre el teclado sin cambiar el tamaño de la tarjeta
   useEffect(() => {
@@ -120,15 +157,13 @@ export default function App() {
   }, [approvedVerbsByMode]);
 
   useEffect(() => {
-    localStorage.setItem(
-      ANIMALS_STORAGE_KEY,
-      JSON.stringify(approvedAnimalIds)
-    );
-  }, [approvedAnimalIds]);
-
-  useEffect(() => {
-    localStorage.setItem(FAMILY_STORAGE_KEY, JSON.stringify(approvedFamilyIds));
-  }, [approvedFamilyIds]);
+    VOCAB_KEYS.forEach((key) => {
+      localStorage.setItem(
+        VOCAB_CONFIGS[key].storageKey,
+        JSON.stringify(approvedByVocab[key] || [])
+      );
+    });
+  }, [approvedByVocab]);
 
   // Precarga inteligente: primeras tarjetas desde el menú y 3 siguientes al avanzar
   useEffect(() => {
@@ -136,40 +171,33 @@ export default function App() {
 
     if (activeView === "menu") {
       VERBS.slice(0, 2).forEach((v) => urlsToPreload.push(v.image));
-      ANIMALS.slice(0, 2).forEach((a) => urlsToPreload.push(a.image));
-      FAMILY.slice(0, 2).forEach((f) => urlsToPreload.push(f.image));
+      VOCAB_KEYS.forEach((key) => {
+        VOCAB_CONFIGS[key].items
+          .slice(0, 2)
+          .forEach((item) => urlsToPreload.push(item.image));
+      });
     } else if (activeView === "verbs") {
       VERBS.slice(verbIndex + 1, verbIndex + 4).forEach((v) =>
         urlsToPreload.push(v.image)
       );
-    } else if (activeView === "animals") {
-      ANIMALS.slice(animalIndex + 1, animalIndex + 4).forEach((a) =>
-        urlsToPreload.push(a.image)
-      );
-    } else if (activeView === "family") {
-      FAMILY.slice(familyIndex + 1, familyIndex + 4).forEach((f) =>
-        urlsToPreload.push(f.image)
-      );
+    } else if (VOCAB_CONFIGS[activeView]) {
+      const idx = vocabIndexByModule[activeView] || 0;
+      VOCAB_CONFIGS[activeView].items
+        .slice(idx + 1, idx + 4)
+        .forEach((item) => urlsToPreload.push(item.image));
     }
 
     urlsToPreload.forEach((src) => {
       const img = new Image();
       img.src = src;
     });
-  }, [activeView, verbIndex, animalIndex, familyIndex]);
+  }, [activeView, verbIndex, vocabIndexByModule]);
 
   const approvedVerbIds = approvedVerbsByMode[verbMode] || [];
   const activeVerbModeInfo =
     VERB_MODES.find((m) => m.id === verbMode) || VERB_MODES[3];
-
   const verbsProgress = Math.round(
     (approvedVerbIds.length / VERBS.length) * 100
-  );
-  const animalsProgress = Math.round(
-    (approvedAnimalIds.length / ANIMALS.length) * 100
-  );
-  const familyProgress = Math.round(
-    (approvedFamilyIds.length / FAMILY.length) * 100
   );
 
   const toggleSfx = () => {
@@ -202,10 +230,20 @@ export default function App() {
     }
   };
 
-  const navigateCard = (setter, nextIndex, currentIndex) => {
-    if (nextIndex === currentIndex) return;
+  const navigateVerb = (nextIndex) => {
+    if (nextIndex === verbIndex) return;
     playNextSound();
-    setter(nextIndex);
+    setVerbIndex(nextIndex);
+  };
+
+  const navigateVocab = (moduleId, nextIndex) => {
+    const current = vocabIndexByModule[moduleId] || 0;
+    if (nextIndex === current) return;
+    playNextSound();
+    setVocabIndexByModule((prev) => ({
+      ...prev,
+      [moduleId]: nextIndex,
+    }));
   };
 
   /* ===== PANTALLA 1: MENÚ PRINCIPAL ===== */
@@ -217,18 +255,21 @@ export default function App() {
         total: VERBS.length,
         percent: verbsProgress,
       },
-      animals: {
-        label: "Progreso",
-        approved: approvedAnimalIds.length,
-        total: ANIMALS.length,
-        percent: animalsProgress,
-      },
-      family: {
-        label: "Progreso",
-        approved: approvedFamilyIds.length,
-        total: FAMILY.length,
-        percent: familyProgress,
-      },
+      ...Object.fromEntries(
+        VOCAB_KEYS.map((key) => {
+          const total = VOCAB_CONFIGS[key].items.length;
+          const approved = (approvedByVocab[key] || []).length;
+          return [
+            key,
+            {
+              label: "Progreso",
+              approved,
+              total,
+              percent: Math.round((approved / total) * 100),
+            },
+          ];
+        })
+      ),
     };
 
     return (
@@ -538,9 +579,7 @@ export default function App() {
             <button
               type="button"
               className="btn-nav"
-              onClick={() =>
-                navigateCard(setVerbIndex, Math.max(0, verbIndex - 1), verbIndex)
-              }
+              onClick={() => navigateVerb(Math.max(0, verbIndex - 1))}
               disabled={verbIndex === 0}
             >
               ← Anterior
@@ -552,11 +591,7 @@ export default function App() {
                 isCurrentApproved ? "btn-nav-highlight" : ""
               }`}
               onClick={() =>
-                navigateCard(
-                  setVerbIndex,
-                  Math.min(VERBS.length - 1, verbIndex + 1),
-                  verbIndex
-                )
+                navigateVerb(Math.min(VERBS.length - 1, verbIndex + 1))
               }
               disabled={verbIndex === VERBS.length - 1}
             >
@@ -575,7 +610,7 @@ export default function App() {
                   className={`dot-item ${active ? "is-active" : ""} ${
                     approved ? "is-approved" : ""
                   }`}
-                  onClick={() => navigateCard(setVerbIndex, index, verbIndex)}
+                  onClick={() => navigateVerb(index)}
                   title={`${index + 1}. ${verb.spanish}`}
                 >
                   {index + 1}
@@ -588,141 +623,15 @@ export default function App() {
     );
   }
 
-  /* ===== PANTALLA 3: MÓDULO DE ANIMALES ===== */
-  if (activeView === "animals") {
-    const currentAnimal = ANIMALS[animalIndex];
-    const isAnimalApproved = approvedAnimalIds.includes(currentAnimal.id);
-
-    return (
-      <main className="app-shell">
-        <header className="top-bar">
-          <div className="title-row">
-            <div className="title-left">
-              <button type="button" className="btn-back" onClick={goToMenu}>
-                ← Menú
-              </button>
-              <h1>Animales</h1>
-            </div>
-            <div className="title-actions">
-              <button
-                type="button"
-                className={`btn-sfx-toggle ${sfxOn ? "is-on" : ""}`}
-                onClick={toggleSfx}
-                title={sfxOn ? "Silenciar sonidos" : "Activar sonidos"}
-              >
-                {sfxOn ? "🔔" : "🔕"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setApprovedAnimalIds([]);
-                  localStorage.removeItem(ANIMALS_STORAGE_KEY);
-                  setAnimalIndex(0);
-                  setAnimalResetKey((prev) => prev + 1);
-                }}
-                className="btn-reset"
-              >
-                Reiniciar
-              </button>
-            </div>
-          </div>
-
-          <div className="progress-meta">
-            <span>
-              Tarjeta <strong>{animalIndex + 1}</strong> de {ANIMALS.length}
-            </span>
-            <span>
-              Aprobados: <strong>{approvedAnimalIds.length}</strong> /{" "}
-              {ANIMALS.length}
-            </span>
-          </div>
-
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${animalsProgress}%` }}
-            />
-          </div>
-        </header>
-
-        <section className="stage">
-          <VocabCard
-            key={`${currentAnimal.id}-${animalResetKey}`}
-            item={currentAnimal}
-            isApproved={isAnimalApproved}
-            inputLabel="Animal en inglés"
-            placeholder="Escribe el nombre del animal..."
-            onApprove={(id) => {
-              document.activeElement?.blur();
-              setApprovedAnimalIds((prev) =>
-                prev.includes(id) ? prev : [...prev, id]
-              );
-            }}
-          />
-
-          <div className="nav-controls">
-            <button
-              type="button"
-              className="btn-nav"
-              onClick={() =>
-                navigateCard(
-                  setAnimalIndex,
-                  Math.max(0, animalIndex - 1),
-                  animalIndex
-                )
-              }
-              disabled={animalIndex === 0}
-            >
-              ← Anterior
-            </button>
-
-            <button
-              type="button"
-              className={`btn-nav ${
-                isAnimalApproved ? "btn-nav-highlight" : ""
-              }`}
-              onClick={() =>
-                navigateCard(
-                  setAnimalIndex,
-                  Math.min(ANIMALS.length - 1, animalIndex + 1),
-                  animalIndex
-                )
-              }
-              disabled={animalIndex === ANIMALS.length - 1}
-            >
-              Siguiente →
-            </button>
-          </div>
-
-          <div className="dots-strip" aria-label="Selector rápido de animales">
-            {ANIMALS.map((animal, index) => {
-              const approved = approvedAnimalIds.includes(animal.id);
-              const active = index === animalIndex;
-              return (
-                <button
-                  key={animal.id}
-                  type="button"
-                  className={`dot-item ${active ? "is-active" : ""} ${
-                    approved ? "is-approved" : ""
-                  }`}
-                  onClick={() =>
-                    navigateCard(setAnimalIndex, index, animalIndex)
-                  }
-                  title={`${index + 1}. ${animal.spanish}`}
-                >
-                  {index + 1}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      </main>
-    );
-  }
-
-  /* ===== PANTALLA 4: MÓDULO DE FAMILIA ===== */
-  const currentMember = FAMILY[familyIndex];
-  const isFamilyApproved = approvedFamilyIds.includes(currentMember.id);
+  /* ===== PANTALLA 3: MÓDULOS DE VOCABULARIO (ANIMALES, FAMILIA, COMIDAS, PROFESIONES) ===== */
+  const vocabConfig = VOCAB_CONFIGS[activeView];
+  const currentIndex = vocabIndexByModule[activeView] || 0;
+  const resetKey = vocabResetByModule[activeView] || 0;
+  const approvedIds = approvedByVocab[activeView] || [];
+  const items = vocabConfig.items;
+  const currentItem = items[currentIndex];
+  const isItemApproved = approvedIds.includes(currentItem.id);
+  const moduleProgress = Math.round((approvedIds.length / items.length) * 100);
 
   return (
     <main className="app-shell">
@@ -732,7 +641,7 @@ export default function App() {
             <button type="button" className="btn-back" onClick={goToMenu}>
               ← Menú
             </button>
-            <h1>Familia</h1>
+            <h1>{vocabConfig.title}</h1>
           </div>
           <div className="title-actions">
             <button
@@ -746,10 +655,19 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                setApprovedFamilyIds([]);
-                localStorage.removeItem(FAMILY_STORAGE_KEY);
-                setFamilyIndex(0);
-                setFamilyResetKey((prev) => prev + 1);
+                setApprovedByVocab((prev) => ({
+                  ...prev,
+                  [activeView]: [],
+                }));
+                localStorage.removeItem(vocabConfig.storageKey);
+                setVocabIndexByModule((prev) => ({
+                  ...prev,
+                  [activeView]: 0,
+                }));
+                setVocabResetByModule((prev) => ({
+                  ...prev,
+                  [activeView]: (prev[activeView] || 0) + 1,
+                }));
               }}
               className="btn-reset"
             >
@@ -760,34 +678,38 @@ export default function App() {
 
         <div className="progress-meta">
           <span>
-            Tarjeta <strong>{familyIndex + 1}</strong> de {FAMILY.length}
+            Tarjeta <strong>{currentIndex + 1}</strong> de {items.length}
           </span>
           <span>
-            Aprobados: <strong>{approvedFamilyIds.length}</strong> /{" "}
-            {FAMILY.length}
+            Aprobados: <strong>{approvedIds.length}</strong> / {items.length}
           </span>
         </div>
 
         <div className="progress-track">
           <div
             className="progress-fill"
-            style={{ width: `${familyProgress}%` }}
+            style={{ width: `${moduleProgress}%` }}
           />
         </div>
       </header>
 
       <section className="stage">
         <VocabCard
-          key={`${currentMember.id}-${familyResetKey}`}
-          item={currentMember}
-          isApproved={isFamilyApproved}
-          inputLabel="Miembro en inglés"
-          placeholder="Escribe el miembro de la familia..."
+          key={`${activeView}-${currentItem.id}-${resetKey}`}
+          item={currentItem}
+          isApproved={isItemApproved}
+          inputLabel={vocabConfig.inputLabel}
+          placeholder={vocabConfig.placeholder}
           onApprove={(id) => {
             document.activeElement?.blur();
-            setApprovedFamilyIds((prev) =>
-              prev.includes(id) ? prev : [...prev, id]
-            );
+            setApprovedByVocab((prev) => {
+              const list = prev[activeView] || [];
+              if (list.includes(id)) return prev;
+              return {
+                ...prev,
+                [activeView]: [...list, id],
+              };
+            });
           }}
         />
 
@@ -796,13 +718,9 @@ export default function App() {
             type="button"
             className="btn-nav"
             onClick={() =>
-              navigateCard(
-                setFamilyIndex,
-                Math.max(0, familyIndex - 1),
-                familyIndex
-              )
+              navigateVocab(activeView, Math.max(0, currentIndex - 1))
             }
-            disabled={familyIndex === 0}
+            disabled={currentIndex === 0}
           >
             ← Anterior
           </button>
@@ -810,36 +728,33 @@ export default function App() {
           <button
             type="button"
             className={`btn-nav ${
-              isFamilyApproved ? "btn-nav-highlight" : ""
+              isItemApproved ? "btn-nav-highlight" : ""
             }`}
             onClick={() =>
-              navigateCard(
-                setFamilyIndex,
-                Math.min(FAMILY.length - 1, familyIndex + 1),
-                familyIndex
+              navigateVocab(
+                activeView,
+                Math.min(items.length - 1, currentIndex + 1)
               )
             }
-            disabled={familyIndex === FAMILY.length - 1}
+            disabled={currentIndex === items.length - 1}
           >
             Siguiente →
           </button>
         </div>
 
-        <div className="dots-strip" aria-label="Selector rápido de familia">
-          {FAMILY.map((member, index) => {
-            const approved = approvedFamilyIds.includes(member.id);
-            const active = index === familyIndex;
+        <div className="dots-strip" aria-label={vocabConfig.ariaLabel}>
+          {items.map((item, index) => {
+            const approved = approvedIds.includes(item.id);
+            const active = index === currentIndex;
             return (
               <button
-                key={member.id}
+                key={item.id}
                 type="button"
                 className={`dot-item ${active ? "is-active" : ""} ${
                   approved ? "is-approved" : ""
                 }`}
-                onClick={() =>
-                  navigateCard(setFamilyIndex, index, familyIndex)
-                }
-                title={`${index + 1}. ${member.spanish}`}
+                onClick={() => navigateVocab(activeView, index)}
+                title={`${index + 1}. ${item.spanish}`}
               >
                 {index + 1}
               </button>

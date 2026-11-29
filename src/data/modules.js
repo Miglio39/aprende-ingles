@@ -23,9 +23,16 @@ export const MODULES = [
   {
     id: "food",
     title: "Comidas",
-    description: "Frutas, bebidas y platos diarios",
+    description: "Frutas, verduras, bebidas y platos",
     emoji: "🍽️",
-    ready: false,
+    ready: true,
+  },
+  {
+    id: "professions",
+    title: "Profesiones",
+    description: "Oficios y trabajos en inglés",
+    emoji: "👩‍⚕️",
+    ready: true,
   },
   {
     id: "numbers",
@@ -39,13 +46,6 @@ export const MODULES = [
     title: "Días de la semana",
     description: "Lunes a domingo y rutinas",
     emoji: "📅",
-    ready: false,
-  },
-  {
-    id: "professions",
-    title: "Profesiones",
-    description: "Oficios y trabajos en inglés",
-    emoji: "👩‍⚕️",
     ready: false,
   },
   {
