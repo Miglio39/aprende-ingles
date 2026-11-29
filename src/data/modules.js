@@ -37,22 +37,22 @@ export const MODULES = [
   {
     id: "numbers",
     title: "Números",
-    description: "Conteo, fechas y cantidades",
+    description: "Conteo, decenas, grandes y ordinales",
     emoji: "🔢",
-    ready: false,
+    ready: true,
   },
   {
     id: "days",
     title: "Días de la semana",
-    description: "Lunes a domingo y rutinas",
+    description: "Lunes a domingo, meses y tiempo",
     emoji: "📅",
-    ready: false,
+    ready: true,
   },
   {
     id: "places",
     title: "Lugares",
-    description: "Restaurant, cine, park y ciudad",
+    description: "Ciudad, servicios, viajes y naturaleza",
     emoji: "🏙️",
-    ready: false,
+    ready: true,
   },
 ];

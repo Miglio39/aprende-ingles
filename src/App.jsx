@@ -5,6 +5,9 @@ import { ANIMALS } from "./data/animals";
 import { FAMILY } from "./data/family";
 import { FOOD } from "./data/food";
 import { PROFESSIONS } from "./data/professions";
+import { NUMBERS } from "./data/numbers";
+import { DAYS } from "./data/days";
+import { PLACES } from "./data/places";
 import VerbCard from "./components/VerbCard";
 import VocabCard from "./components/VocabCard";
 import InstallPrompt from "./components/InstallPrompt";
@@ -63,6 +66,30 @@ const VOCAB_CONFIGS = {
     placeholder: "Escribe la profesión u oficio...",
     ariaLabel: "Selector rápido de profesiones",
   },
+  numbers: {
+    title: "Números",
+    items: NUMBERS,
+    storageKey: "aprende_ingles_approved_numbers",
+    inputLabel: "Número en inglés (en letras)",
+    placeholder: "Escribe el número en inglés...",
+    ariaLabel: "Selector rápido de números",
+  },
+  days: {
+    title: "Días de la semana",
+    items: DAYS,
+    storageKey: "aprende_ingles_approved_days",
+    inputLabel: "En inglés",
+    placeholder: "Escribe el día, mes o momento...",
+    ariaLabel: "Selector rápido de días y tiempo",
+  },
+  places: {
+    title: "Lugares",
+    items: PLACES,
+    storageKey: "aprende_ingles_approved_places",
+    inputLabel: "Lugar en inglés",
+    placeholder: "Escribe el nombre del lugar...",
+    ariaLabel: "Selector rápido de lugares",
+  },
 };
 
 const VOCAB_KEYS = Object.keys(VOCAB_CONFIGS);
@@ -96,7 +123,7 @@ export default function App() {
     };
   });
 
-  // Estado módulos de Vocabulario (Animales, Familia, Comidas y Profesiones)
+  // Estado módulos de Vocabulario
   const [vocabIndexByModule, setVocabIndexByModule] = useState(() =>
     Object.fromEntries(VOCAB_KEYS.map((key) => [key, 0]))
   );
@@ -112,7 +139,7 @@ export default function App() {
     )
   );
 
-  // Permite desplazar suavemente al campo activo sobre el teclado sin cambiar el tamaño de la tarjeta
+  // Desplaza suavemente al campo activo sobre el teclado móvil sin encoger la tarjeta
   useEffect(() => {
     let scrollTimer;
 
@@ -623,7 +650,7 @@ export default function App() {
     );
   }
 
-  /* ===== PANTALLA 3: MÓDULOS DE VOCABULARIO (ANIMALES, FAMILIA, COMIDAS, PROFESIONES) ===== */
+  /* ===== PANTALLA 3: MÓDULOS DE VOCABULARIO ===== */
   const vocabConfig = VOCAB_CONFIGS[activeView];
   const currentIndex = vocabIndexByModule[activeView] || 0;
   const resetKey = vocabResetByModule[activeView] || 0;
