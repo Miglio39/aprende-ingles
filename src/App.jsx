@@ -10,9 +10,13 @@ import { DAYS } from "./data/days";
 import { PLACES } from "./data/places";
 import VerbCard from "./components/VerbCard";
 import VocabCard from "./components/VocabCard";
+import PracticeInteractive from "./components/PracticeInteractive";
+import TeacherPanel from "./components/TeacherPanel";
+import ExamMode from "./components/ExamMode";
 import InstallPrompt from "./components/InstallPrompt";
 import { usePwaInstall } from "./hooks/usePwaInstall";
 import { isSfxEnabled, playNextSound, setSfxEnabled } from "./utils/sounds";
+import { decodeExamConfig } from "./utils/evaluation";
 import "./App.css";
 
 const LEGACY_VERBS_STORAGE_KEY = "aprende_ingles_approved_verbs";
@@ -24,6 +28,12 @@ const VERB_MODES = [
   { id: "past", label: "Pasado simple", shortLabel: "P. simple" },
   { id: "participle", label: "Pasado participio", shortLabel: "Participio" },
   { id: "all", label: "Los 3 tiempos", shortLabel: "Los 3" },
+];
+
+const PRACTICE_MODES = [
+  { id: "cards", label: "✍️ Tarjetas" },
+  { id: "choice", label: "🎯 Quiz" },
+  { id: "dictation", label: "🎧 Dictado" },
 ];
 
 const DEFAULT_VERBS_PROGRESS = {
@@ -94,8 +104,32 @@ const VOCAB_CONFIGS = {
 
 const VOCAB_KEYS = Object.keys(VOCAB_CONFIGS);
 
+const getInitialExamFromUrl = () => {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("exam");
+  return token ? decodeExamConfig(token) : null;
+};
+
+const isInitialTeacherRoute = () => {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  return (
+    window.location.pathname.toLowerCase().includes("profesor") ||
+    params.get("profesor") === "1"
+  );
+};
+
 export default function App() {
-  const [activeView, setActiveView] = useState("menu");
+  const [examSession, setExamSession] = useState(() => {
+    const fromUrl = getInitialExamFromUrl();
+    return fromUrl ? { config: fromUrl, isPreview: false } : null;
+  });
+
+  const [activeView, setActiveView] = useState(() =>
+    isInitialTeacherRoute() ? "teacher" : "menu"
+  );
+  const [practiceMode, setPracticeMode] = useState("cards");
   const [comingSoonModule, setComingSoonModule] = useState(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [sfxOn, setSfxOn] = useState(isSfxEnabled);
@@ -103,7 +137,7 @@ export default function App() {
   const { isInstalled, isIos, canPromptInstall, promptInstall } =
     usePwaInstall();
 
-  // Estado módulo Verbos (con modo de práctica independiente)
+  // Estado módulo Verbos
   const [verbMode, setVerbMode] = useState(() => {
     const saved = localStorage.getItem(VERB_MODE_STORAGE_KEY);
     return VERB_MODES.some((m) => m.id === saved) ? saved : "all";
@@ -115,7 +149,6 @@ export default function App() {
     if (savedByMode) {
       return { ...DEFAULT_VERBS_PROGRESS, ...JSON.parse(savedByMode) };
     }
-
     const legacySaved = localStorage.getItem(LEGACY_VERBS_STORAGE_KEY);
     return {
       ...DEFAULT_VERBS_PROGRESS,
@@ -139,7 +172,7 @@ export default function App() {
     )
   );
 
-  // Desplaza suavemente al campo activo sobre el teclado móvil sin encoger la tarjeta
+  // Ajuste de teclado móvil
   useEffect(() => {
     let scrollTimer;
 
@@ -192,7 +225,7 @@ export default function App() {
     });
   }, [approvedByVocab]);
 
-  // Precarga inteligente: primeras tarjetas desde el menú y 3 siguientes al avanzar
+  // Precarga inteligente
   useEffect(() => {
     const urlsToPreload = [];
 
@@ -227,6 +260,22 @@ export default function App() {
     (approvedVerbIds.length / VERBS.length) * 100
   );
 
+  const approveVerbId = (id) => {
+    setApprovedVerbsByMode((prev) => {
+      const currentList = prev[verbMode] || [];
+      if (currentList.includes(id)) return prev;
+      return { ...prev, [verbMode]: [...currentList, id] };
+    });
+  };
+
+  const approveVocabId = (moduleId, id) => {
+    setApprovedByVocab((prev) => {
+      const list = prev[moduleId] || [];
+      if (list.includes(id)) return prev;
+      return { ...prev, [moduleId]: [...list, id] };
+    });
+  };
+
   const toggleSfx = () => {
     const next = !sfxOn;
     setSfxOn(next);
@@ -245,12 +294,14 @@ export default function App() {
 
   const goToMenu = () => {
     document.activeElement?.blur();
+    setPracticeMode("cards");
     setActiveView("menu");
   };
 
   const handleSelectModule = (mod) => {
     if (mod.ready) {
       playNextSound();
+      setPracticeMode("cards");
       setActiveView(mod.id);
     } else {
       setComingSoonModule(mod);
@@ -272,6 +323,41 @@ export default function App() {
       [moduleId]: nextIndex,
     }));
   };
+
+  /* ===== PANTALLA 0: MODO EVALUACIÓN (ENLACE DE EXAMEN) ===== */
+  if (examSession) {
+    return (
+      <ExamMode
+        config={examSession.config}
+        isPreview={examSession.isPreview}
+        onExit={() => {
+          const wasPreview = examSession.isPreview;
+          setExamSession(null);
+          if (window.location.search.includes("exam=")) {
+            window.history.replaceState({}, "", "/");
+          }
+          setActiveView(wasPreview ? "teacher" : "menu");
+        }}
+      />
+    );
+  }
+
+  /* ===== PANTALLA DOCENTE ===== */
+  if (activeView === "teacher") {
+    return (
+      <TeacherPanel
+        onBack={() => {
+          if (window.location.pathname.includes("profesor")) {
+            window.history.replaceState({}, "", "/");
+          }
+          setActiveView("menu");
+        }}
+        onPreviewExam={(config) =>
+          setExamSession({ config, isPreview: true })
+        }
+      />
+    );
+  }
 
   /* ===== PANTALLA 1: MENÚ PRINCIPAL ===== */
   if (activeView === "menu") {
@@ -307,6 +393,18 @@ export default function App() {
             <div className="menu-top-actions">
               <button
                 type="button"
+                className="btn-teacher-entry"
+                onClick={() => {
+                  playNextSound();
+                  setActiveView("teacher");
+                }}
+                title="Crear evaluaciones para estudiantes"
+              >
+                👨‍🏫 Profesor
+              </button>
+
+              <button
+                type="button"
                 className={`btn-sfx-toggle ${sfxOn ? "is-on" : ""}`}
                 onClick={toggleSfx}
                 title={
@@ -325,14 +423,14 @@ export default function App() {
                   className="btn-install-app"
                   onClick={handleInstallClick}
                 >
-                  📲 Instalar app
+                  📲 Instalar
                 </button>
               )}
             </div>
           </div>
 
           <h1>Elige una actividad</h1>
-          <p>Practica paso a paso a tu ritmo.</p>
+          <p>Practica con tarjetas, quiz o dictado a tu ritmo.</p>
         </header>
 
         <section className="menu-content">
@@ -415,8 +513,8 @@ export default function App() {
               {isIos ? (
                 <ol className="install-steps">
                   <li>
-                    Toca el botón <strong>Compartir</strong> (cuadrado con flecha
-                    hacia arriba) en la barra de Safari.
+                    Toca el botón <strong>Compartir</strong> en la barra de
+                    Safari.
                   </li>
                   <li>
                     Desliza hacia abajo y selecciona{" "}
@@ -467,8 +565,7 @@ export default function App() {
               <h2>{comingSoonModule.title}</h2>
               <p>
                 Esta actividad (<strong>{comingSoonModule.description}</strong>)
-                aún se encuentra en desarrollo. Muy pronto estará disponible
-                para practicar.
+                aún se encuentra en desarrollo.
               </p>
               <button
                 type="button"
@@ -536,6 +633,32 @@ export default function App() {
             </div>
           </div>
 
+          {/* Modo de práctica: Tarjetas / Quiz / Dictado */}
+          <div
+            className="practice-mode-bar"
+            role="tablist"
+            aria-label="Modo de práctica"
+          >
+            {PRACTICE_MODES.map((pm) => (
+              <button
+                key={pm.id}
+                type="button"
+                role="tab"
+                aria-selected={practiceMode === pm.id}
+                className={`practice-mode-btn ${
+                  practiceMode === pm.id ? "is-active" : ""
+                }`}
+                onClick={() => {
+                  playNextSound();
+                  setPracticeMode(pm.id);
+                }}
+              >
+                {pm.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Selector de tiempo verbal */}
           <div
             className="verb-mode-bar"
             role="tablist"
@@ -565,86 +688,95 @@ export default function App() {
             })}
           </div>
 
-          <div className="progress-meta">
-            <span>
-              Tarjeta <strong>{verbIndex + 1}</strong> de {VERBS.length}
-            </span>
-            <span>
-              {activeVerbModeInfo.shortLabel}:{" "}
-              <strong>{approvedVerbIds.length}</strong> / {VERBS.length}
-            </span>
-          </div>
+          {practiceMode === "cards" && (
+            <>
+              <div className="progress-meta">
+                <span>
+                  Tarjeta <strong>{verbIndex + 1}</strong> de {VERBS.length}
+                </span>
+                <span>
+                  {activeVerbModeInfo.shortLabel}:{" "}
+                  <strong>{approvedVerbIds.length}</strong> / {VERBS.length}
+                </span>
+              </div>
 
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${verbsProgress}%` }}
-            />
-          </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${verbsProgress}%` }}
+                />
+              </div>
+            </>
+          )}
         </header>
 
         <section className="stage">
-          <VerbCard
-            key={`${currentVerb.id}-${verbMode}-${verbResetKey}`}
-            verb={currentVerb}
-            mode={verbMode}
-            isApproved={isCurrentApproved}
-            onApprove={(id) => {
-              document.activeElement?.blur();
-              setApprovedVerbsByMode((prev) => {
-                const currentList = prev[verbMode] || [];
-                if (currentList.includes(id)) return prev;
-                return {
-                  ...prev,
-                  [verbMode]: [...currentList, id],
-                };
-              });
-            }}
-          />
+          {practiceMode === "cards" ? (
+            <>
+              <VerbCard
+                key={`${currentVerb.id}-${verbMode}-${verbResetKey}`}
+                verb={currentVerb}
+                mode={verbMode}
+                isApproved={isCurrentApproved}
+                onApprove={(id) => {
+                  document.activeElement?.blur();
+                  approveVerbId(id);
+                }}
+              />
 
-          <div className="nav-controls">
-            <button
-              type="button"
-              className="btn-nav"
-              onClick={() => navigateVerb(Math.max(0, verbIndex - 1))}
-              disabled={verbIndex === 0}
-            >
-              ← Anterior
-            </button>
-
-            <button
-              type="button"
-              className={`btn-nav ${
-                isCurrentApproved ? "btn-nav-highlight" : ""
-              }`}
-              onClick={() =>
-                navigateVerb(Math.min(VERBS.length - 1, verbIndex + 1))
-              }
-              disabled={verbIndex === VERBS.length - 1}
-            >
-              Siguiente →
-            </button>
-          </div>
-
-          <div className="dots-strip" aria-label="Selector rápido de verbos">
-            {VERBS.map((verb, index) => {
-              const approved = approvedVerbIds.includes(verb.id);
-              const active = index === verbIndex;
-              return (
+              <div className="nav-controls">
                 <button
-                  key={verb.id}
                   type="button"
-                  className={`dot-item ${active ? "is-active" : ""} ${
-                    approved ? "is-approved" : ""
-                  }`}
-                  onClick={() => navigateVerb(index)}
-                  title={`${index + 1}. ${verb.spanish}`}
+                  className="btn-nav"
+                  onClick={() => navigateVerb(Math.max(0, verbIndex - 1))}
+                  disabled={verbIndex === 0}
                 >
-                  {index + 1}
+                  ← Anterior
                 </button>
-              );
-            })}
-          </div>
+
+                <button
+                  type="button"
+                  className={`btn-nav ${
+                    isCurrentApproved ? "btn-nav-highlight" : ""
+                  }`}
+                  onClick={() =>
+                    navigateVerb(Math.min(VERBS.length - 1, verbIndex + 1))
+                  }
+                  disabled={verbIndex === VERBS.length - 1}
+                >
+                  Siguiente →
+                </button>
+              </div>
+
+              <div className="dots-strip" aria-label="Selector rápido de verbos">
+                {VERBS.map((verb, index) => {
+                  const approved = approvedVerbIds.includes(verb.id);
+                  const active = index === verbIndex;
+                  return (
+                    <button
+                      key={verb.id}
+                      type="button"
+                      className={`dot-item ${active ? "is-active" : ""} ${
+                        approved ? "is-approved" : ""
+                      }`}
+                      onClick={() => navigateVerb(index)}
+                      title={`${index + 1}. ${verb.spanish}`}
+                    >
+                      {index + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <PracticeInteractive
+              key={`verbs-${verbMode}-${practiceMode}`}
+              moduleId="verbs"
+              verbMode={verbMode}
+              modality={practiceMode}
+              onApproveItem={approveVerbId}
+            />
+          )}
         </section>
       </main>
     );
@@ -703,91 +835,125 @@ export default function App() {
           </div>
         </div>
 
-        <div className="progress-meta">
-          <span>
-            Tarjeta <strong>{currentIndex + 1}</strong> de {items.length}
-          </span>
-          <span>
-            Aprobados: <strong>{approvedIds.length}</strong> / {items.length}
-          </span>
+        {/* Modo de práctica: Tarjetas / Quiz / Dictado */}
+        <div
+          className="practice-mode-bar"
+          role="tablist"
+          aria-label="Modo de práctica"
+        >
+          {PRACTICE_MODES.map((pm) => (
+            <button
+              key={pm.id}
+              type="button"
+              role="tab"
+              aria-selected={practiceMode === pm.id}
+              className={`practice-mode-btn ${
+                practiceMode === pm.id ? "is-active" : ""
+              }`}
+              onClick={() => {
+                playNextSound();
+                setPracticeMode(pm.id);
+              }}
+            >
+              {pm.label}
+            </button>
+          ))}
         </div>
 
-        <div className="progress-track">
-          <div
-            className="progress-fill"
-            style={{ width: `${moduleProgress}%` }}
-          />
-        </div>
+        {practiceMode === "cards" && (
+          <>
+            <div className="progress-meta">
+              <span>
+                Tarjeta <strong>{currentIndex + 1}</strong> de {items.length}
+              </span>
+              <span>
+                Aprobados: <strong>{approvedIds.length}</strong> /{" "}
+                {items.length}
+              </span>
+            </div>
+
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{ width: `${moduleProgress}%` }}
+              />
+            </div>
+          </>
+        )}
       </header>
 
       <section className="stage">
-        <VocabCard
-          key={`${activeView}-${currentItem.id}-${resetKey}`}
-          item={currentItem}
-          isApproved={isItemApproved}
-          inputLabel={vocabConfig.inputLabel}
-          placeholder={vocabConfig.placeholder}
-          onApprove={(id) => {
-            document.activeElement?.blur();
-            setApprovedByVocab((prev) => {
-              const list = prev[activeView] || [];
-              if (list.includes(id)) return prev;
-              return {
-                ...prev,
-                [activeView]: [...list, id],
-              };
-            });
-          }}
-        />
+        {practiceMode === "cards" ? (
+          <>
+            <VocabCard
+              key={`${activeView}-${currentItem.id}-${resetKey}`}
+              item={currentItem}
+              isApproved={isItemApproved}
+              inputLabel={vocabConfig.inputLabel}
+              placeholder={vocabConfig.placeholder}
+              onApprove={(id) => {
+                document.activeElement?.blur();
+                approveVocabId(activeView, id);
+              }}
+            />
 
-        <div className="nav-controls">
-          <button
-            type="button"
-            className="btn-nav"
-            onClick={() =>
-              navigateVocab(activeView, Math.max(0, currentIndex - 1))
-            }
-            disabled={currentIndex === 0}
-          >
-            ← Anterior
-          </button>
-
-          <button
-            type="button"
-            className={`btn-nav ${
-              isItemApproved ? "btn-nav-highlight" : ""
-            }`}
-            onClick={() =>
-              navigateVocab(
-                activeView,
-                Math.min(items.length - 1, currentIndex + 1)
-              )
-            }
-            disabled={currentIndex === items.length - 1}
-          >
-            Siguiente →
-          </button>
-        </div>
-
-        <div className="dots-strip" aria-label={vocabConfig.ariaLabel}>
-          {items.map((item, index) => {
-            const approved = approvedIds.includes(item.id);
-            const active = index === currentIndex;
-            return (
+            <div className="nav-controls">
               <button
-                key={item.id}
                 type="button"
-                className={`dot-item ${active ? "is-active" : ""} ${
-                  approved ? "is-approved" : ""
-                }`}
-                onClick={() => navigateVocab(activeView, index)}
-                title={`${index + 1}. ${item.spanish}`}
+                className="btn-nav"
+                onClick={() =>
+                  navigateVocab(activeView, Math.max(0, currentIndex - 1))
+                }
+                disabled={currentIndex === 0}
               >
-                {index + 1}
+                ← Anterior
               </button>
-            );
-          })}
-        </div>
+
+              <button
+                type="button"
+                className={`btn-nav ${
+                  isItemApproved ? "btn-nav-highlight" : ""
+                }`}
+                onClick={() =>
+                  navigateVocab(
+                    activeView,
+                    Math.min(items.length - 1, currentIndex + 1)
+                  )
+                }
+                disabled={currentIndex === items.length - 1}
+              >
+                Siguiente →
+              </button>
+            </div>
+
+            <div className="dots-strip" aria-label={vocabConfig.ariaLabel}>
+              {items.map((item, index) => {
+                const approved = approvedIds.includes(item.id);
+                const active = index === currentIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`dot-item ${active ? "is-active" : ""} ${
+                      approved ? "is-approved" : ""
+                    }`}
+                    onClick={() => navigateVocab(activeView, index)}
+                    title={`${index + 1}. ${item.spanish}`}
+                  >
+                    {index + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <PracticeInteractive
+            key={`${activeView}-${practiceMode}`}
+            moduleId={activeView}
+            modality={practiceMode}
+            onApproveItem={(id) => approveVocabId(activeView, id)}
+          />
+        )}
       </section>
     </main>
   );
