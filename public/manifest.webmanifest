@@ -1,7 +1,7 @@
 {
-  "name": "Aprende Inglés",
-  "short_name": "Aprende Inglés",
-  "description": "Practica verbos y vocabulario en inglés paso a paso.",
+  "name": "ClassCards",
+  "short_name": "ClassCards",
+  "description": "Practica y evalúa inglés con tarjetas interactivas, quiz y dictado.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

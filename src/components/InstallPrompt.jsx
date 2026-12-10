@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const DISMISS_KEY = "aprende_ingles_install_banner_dismissed";
+const DISMISS_KEY = "classcards_install_banner_dismissed";
 
 export default function InstallPrompt({
   isInstalled,
@@ -28,16 +28,16 @@ export default function InstallPrompt({
     <aside
       className="install-banner"
       role="region"
-      aria-label="Instalar aplicación"
+      aria-label="Instalar ClassCards"
     >
       <img
         src="/icon-192.png"
-        alt="Logotipo Aprende Inglés"
+        alt="Logotipo ClassCards"
         className="install-banner-logo"
       />
       <div className="install-banner-text">
-        <strong>Descargar Aprende Inglés</strong>
-        <span>Instálala en tu celular con su logotipo.</span>
+        <strong>Descargar ClassCards</strong>
+        <span>Instálala en tu celular para abrirla con su ícono.</span>
       </div>
       <div className="install-banner-actions">
         <button type="button" className="btn-install-now" onClick={onInstall}>

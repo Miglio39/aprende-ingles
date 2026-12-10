@@ -389,8 +389,10 @@ export default function App() {
       <main className="app-shell menu-shell">
         <header className="menu-header">
           <div className="menu-top-bar">
-            <span className="app-tag">Aprende Inglés</span>
-            <div className="menu-top-actions">
+<div className="brand-lockup">
+  <img src="/icon-192.png" alt="Logo ClassCards" className="brand-logo" />
+  <span className="app-tag">ClassCards</span>
+</div>            <div className="menu-top-actions">
               <button
                 type="button"
                 className="btn-teacher-entry"
@@ -505,11 +507,11 @@ export default function App() {
             <div className="modal-box" onClick={(e) => e.stopPropagation()}>
               <img
                 src="/icon-192.png"
-                alt="Logotipo Aprende Inglés"
+                alt="Logotipo ClassCards"
                 className="modal-logo"
               />
               <span className="pill pill-ready">App Móvil</span>
-              <h2>Instalar Aprende Inglés</h2>
+              <h2>Instalar ClassCards</h2>
               {isIos ? (
                 <ol className="install-steps">
                   <li>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "aprende-ingles-v1";
+const CACHE_NAME = "classcards-v2";
 const CORE_ASSETS = [
   "/",
   "/manifest.webmanifest",

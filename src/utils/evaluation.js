@@ -345,7 +345,7 @@ export const buildWhatsAppSummary = ({
     EXAM_MODALITY_OPTIONS.find((m) => m.id === config.modality)?.label || "";
 
   const lines = [
-    "📋 *RESULTADO DE EVALUACIÓN - APRENDE INGLÉS*",
+    "📋 *RESULTADO DE EVALUACIÓN - ClassCards*",
     `📝 *Actividad:* ${config.title}`,
     `📚 *Módulo:* ${catalog?.title || config.moduleId}${
       config.moduleId === "verbs"
@@ -417,7 +417,7 @@ export const downloadResultReceipt = ({
 
   ctx.fillStyle = "#dbeafe";
   ctx.font = "bold 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("APRENDE INGLÉS · COMPROBANTE DE EVALUACIÓN", 90, 105);
+  ctx.fillText("ClassCards · COMPROBANTE DE EVALUACIÓN", 90, 105);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 36px system-ui, -apple-system, sans-serif";
