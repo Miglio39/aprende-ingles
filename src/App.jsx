@@ -8,6 +8,7 @@ import { PROFESSIONS } from "./data/professions";
 import { NUMBERS } from "./data/numbers";
 import { DAYS } from "./data/days";
 import { PLACES } from "./data/places";
+import HomeScreen from "./components/HomeScreen";
 import VerbCard from "./components/VerbCard";
 import VocabCard from "./components/VocabCard";
 import PracticeInteractive from "./components/PracticeInteractive";
@@ -19,6 +20,7 @@ import { isSfxEnabled, playNextSound, setSfxEnabled } from "./utils/sounds";
 import { decodeExamConfig } from "./utils/evaluation";
 import "./App.css";
 
+const USER_PROFILE_STORAGE_KEY = "classcards_user_profile";
 const LEGACY_VERBS_STORAGE_KEY = "aprende_ingles_approved_verbs";
 const VERBS_BY_MODE_STORAGE_KEY = "aprende_ingles_approved_verbs_by_mode";
 const VERB_MODE_STORAGE_KEY = "aprende_ingles_verb_mode";
@@ -127,8 +129,16 @@ export default function App() {
   });
 
   const [activeView, setActiveView] = useState(() =>
-    isInitialTeacherRoute() ? "teacher" : "menu"
+    isInitialTeacherRoute() ? "teacher" : "home"
   );
+  const [userProfile, setUserProfile] = useState(() => {
+    try {
+      const saved = localStorage.getItem(USER_PROFILE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [practiceMode, setPracticeMode] = useState("cards");
   const [comingSoonModule, setComingSoonModule] = useState(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
@@ -229,7 +239,7 @@ export default function App() {
   useEffect(() => {
     const urlsToPreload = [];
 
-    if (activeView === "menu") {
+    if (activeView === "home" || activeView === "menu") {
       VERBS.slice(0, 2).forEach((v) => urlsToPreload.push(v.image));
       VOCAB_KEYS.forEach((key) => {
         VOCAB_CONFIGS[key].items
@@ -259,6 +269,17 @@ export default function App() {
   const verbsProgress = Math.round(
     (approvedVerbIds.length / VERBS.length) * 100
   );
+
+  const totalItems =
+    VERBS.length +
+    VOCAB_KEYS.reduce((acc, key) => acc + VOCAB_CONFIGS[key].items.length, 0);
+
+  const totalApproved =
+    approvedVerbIds.length +
+    VOCAB_KEYS.reduce(
+      (acc, key) => acc + (approvedByVocab[key]?.length || 0),
+      0
+    );
 
   const approveVerbId = (id) => {
     setApprovedVerbsByMode((prev) => {
@@ -290,6 +311,13 @@ export default function App() {
     } else {
       setShowInstallModal(true);
     }
+  };
+
+  const handleEnterApp = (profile) => {
+    playNextSound();
+    setUserProfile(profile);
+    localStorage.setItem(USER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    setActiveView("menu");
   };
 
   const goToMenu = () => {
@@ -324,6 +352,61 @@ export default function App() {
     }));
   };
 
+  const installModal = showInstallModal && (
+    <div
+      className="modal-backdrop"
+      onClick={() => setShowInstallModal(false)}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <img
+          src="/icon-192.png"
+          alt="Logotipo ClassCards"
+          className="modal-logo"
+        />
+        <span className="pill pill-ready">App Móvil</span>
+        <h2>Instalar aplicación</h2>
+        {isIos ? (
+          <ol className="install-steps">
+            <li>
+              Toca el botón <strong>Compartir</strong> en la barra de Safari.
+            </li>
+            <li>
+              Desliza hacia abajo y selecciona <strong>Agregar a inicio</strong>
+              .
+            </li>
+            <li>
+              Toca <strong>Agregar</strong> arriba a la derecha y listo.
+            </li>
+          </ol>
+        ) : (
+          <ol className="install-steps">
+            <li>
+              Toca el menú del navegador (<strong>⋮</strong>) arriba a la
+              derecha.
+            </li>
+            <li>
+              Selecciona <strong>Instalar aplicación</strong> o{" "}
+              <strong>Añadir a la pantalla de inicio</strong>.
+            </li>
+            <li>
+              Confirma en <strong>Instalar</strong> para abrirla desde tu
+              celular con su logotipo.
+            </li>
+          </ol>
+        )}
+        <button
+          type="button"
+          className="btn-check modal-btn"
+          onClick={() => setShowInstallModal(false)}
+        >
+          Entendido
+        </button>
+      </div>
+    </div>
+  );
+
   /* ===== PANTALLA 0: MODO EVALUACIÓN (ENLACE DE EXAMEN) ===== */
   if (examSession) {
     return (
@@ -336,7 +419,9 @@ export default function App() {
           if (window.location.search.includes("exam=")) {
             window.history.replaceState({}, "", "/");
           }
-          setActiveView(wasPreview ? "teacher" : "menu");
+          setActiveView(
+            wasPreview ? "teacher" : userProfile?.name ? "menu" : "home"
+          );
         }}
       />
     );
@@ -350,12 +435,42 @@ export default function App() {
           if (window.location.pathname.includes("profesor")) {
             window.history.replaceState({}, "", "/");
           }
-          setActiveView("menu");
+          setActiveView(userProfile?.name ? "menu" : "home");
         }}
-        onPreviewExam={(config) =>
-          setExamSession({ config, isPreview: true })
-        }
+        onPreviewExam={(config) => setExamSession({ config, isPreview: true })}
       />
+    );
+  }
+
+  /* ===== PANTALLA DE INICIO (HOME) ===== */
+  if (activeView === "home") {
+    return (
+      <>
+        <HomeScreen
+          userProfile={userProfile}
+          totalApproved={totalApproved}
+          totalItems={totalItems}
+          modulesCount={MODULES.filter((m) => m.ready).length}
+          sfxOn={sfxOn}
+          onToggleSfx={toggleSfx}
+          isInstalled={isInstalled}
+          onInstallClick={handleInstallClick}
+          onEnter={handleEnterApp}
+          onOpenTeacher={() => {
+            playNextSound();
+            setActiveView("teacher");
+          }}
+        />
+
+        {installModal}
+
+        <InstallPrompt
+          isInstalled={isInstalled}
+          isIos={isIos}
+          canPromptInstall={canPromptInstall}
+          onInstall={handleInstallClick}
+        />
+      </>
     );
   }
 
@@ -389,10 +504,20 @@ export default function App() {
       <main className="app-shell menu-shell">
         <header className="menu-header">
           <div className="menu-top-bar">
-<div className="brand-lockup">
-  <img src="/icon-192.png" alt="Logo ClassCards" className="brand-logo" />
-  <span className="app-tag">ClassCards</span>
-</div>            <div className="menu-top-actions">
+            <button
+              type="button"
+              className="user-pill-btn"
+              onClick={() => {
+                playNextSound();
+                setActiveView("home");
+              }}
+              title="Volver al inicio o cambiar alias"
+            >
+              <span>{userProfile?.avatar || "🚀"}</span>
+              <span>{userProfile?.name || "Inicio"}</span>
+            </button>
+
+            <div className="menu-top-actions">
               <button
                 type="button"
                 className="btn-teacher-entry"
@@ -431,7 +556,11 @@ export default function App() {
             </div>
           </div>
 
-          <h1>Elige una actividad</h1>
+          <h1>
+            {userProfile?.name
+              ? `¡Hola, ${userProfile.name}!`
+              : "Elige una actividad"}
+          </h1>
           <p>Practica con tarjetas, quiz o dictado a tu ritmo.</p>
         </header>
 
@@ -496,62 +625,7 @@ export default function App() {
           </div>
         </section>
 
-        {/* Modal: Instalar como App Móvil */}
-        {showInstallModal && (
-          <div
-            className="modal-backdrop"
-            onClick={() => setShowInstallModal(false)}
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-              <img
-                src="/icon-192.png"
-                alt="Logotipo ClassCards"
-                className="modal-logo"
-              />
-              <span className="pill pill-ready">App Móvil</span>
-              <h2>Instalar ClassCards</h2>
-              {isIos ? (
-                <ol className="install-steps">
-                  <li>
-                    Toca el botón <strong>Compartir</strong> en la barra de
-                    Safari.
-                  </li>
-                  <li>
-                    Desliza hacia abajo y selecciona{" "}
-                    <strong>Agregar a inicio</strong>.
-                  </li>
-                  <li>
-                    Toca <strong>Agregar</strong> arriba a la derecha y listo.
-                  </li>
-                </ol>
-              ) : (
-                <ol className="install-steps">
-                  <li>
-                    Toca el menú del navegador (<strong>⋮</strong>) arriba a la
-                    derecha.
-                  </li>
-                  <li>
-                    Selecciona <strong>Instalar aplicación</strong> o{" "}
-                    <strong>Añadir a la pantalla de inicio</strong>.
-                  </li>
-                  <li>
-                    Confirma en <strong>Instalar</strong> para abrirla desde tu
-                    celular con su logotipo.
-                  </li>
-                </ol>
-              )}
-              <button
-                type="button"
-                className="btn-check modal-btn"
-                onClick={() => setShowInstallModal(false)}
-              >
-                Entendido
-              </button>
-            </div>
-          </div>
-        )}
+        {installModal}
 
         {/* Modal: Módulo en construcción */}
         {comingSoonModule && (
